@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>  خمن من هو اللاعب 🤔 🏆</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+    
+    :root {
+        --primary: #00d2ff; --secondary: #3a7bd5; --bg: #0f172a;
+        --card: #1e293b; --success: #22c55e; --warning: #facc15;
+        --fail: #ef4444; --text: #f8fafc; --gray: #475569;
+        /* ألوان جديدة للملعب الاحترافي */
+        --pitch-green: #1a5c1a; 
+        --pitch-line: rgba(255, 255, 255, 0.4);
+        --slot-bg: rgba(0, 0, 0, 0.5);
+        --slot-border: rgba(255, 255, 255, 0.2);
+    }
+
+    body {
+        font-family: 'Cairo', sans-serif; background: var(--bg); color: var(--text);
+        margin: 0; padding: 10px; display: flex; justify-content: center;
+    }
+
+    .container { width: 100%; max-width: 600px; text-align: center; padding-bottom: 50px; }
+
+    /* الهيدر والإحصائيات */
+    .header h1 { font-size: 2.2rem; margin-bottom: 5px; background: linear-gradient(to left, var(--primary), #fff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .header h1 .emoji { -webkit-text-fill-color: initial; background: none; }
+    .stats-bar { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; font-size: 0.8rem; color: var(--primary); }
+
+    /* أزرار اختيار النمط */
+    .mode-selector { display: flex; gap: 8px; margin-bottom: 15px; }
+    .mode-btn { flex: 1; padding: 10px; border: 2px solid var(--gray); border-radius: 12px; background: var(--card); color: #94a3b8; cursor: pointer; font-weight: bold; transition: 0.3s; font-size: 0.85rem; }
+    .mode-btn.active { border-color: var(--primary); color: white; background: #00d2ff15; box-shadow: 0 0 10px rgba(0, 210, 255, 0.3); }
+
+    /* منطقة اللعب والبطاقة الأساسية */
+    .game-card { background: var(--card); border-radius: 20px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.05); }
+    
+    /* --- تصميم الملعب الاحترافي ثلاثي الأبعاد --- */
+    .pitch-perspective {
+        perspective: 1200px; /* زيادة العمق المنظوري */
+        margin: 10px auto 30px;
+        height: 250px; /* زيادة الارتفاع لمظهر "جامد" أكثر */
+        background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%); /* خلفية متدرجة كأرضية استوديو */
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border: 2px solid rgba(255,255,255,0.1);
+        box-shadow: inset 0 0 50px rgba(0,0,0,0.5);
+    }
+    .pitch {
+        position: relative;
+        width: 110%; /* عرض أكبر قليلاً للشبك بالخلفية */
+        height: 120%; /* ارتفاع أكبر لتعويض الدوران */
+        background: 
+            /* خطوط عشبية متناوبة */
+            linear-gradient(90deg, transparent 50%, rgba(0,0,0,0.1) 50%),
+            /* لون العشب الأساسي */
+            var(--pitch-green);
+        background-size: 20px 100%, 100% 100%;
+        border: 4px solid var(--pitch-line);
+        border-radius: 10px;
+        transform: rotateX(55deg) rotateY(0deg) rotateZ(0deg); /* زاوية دوران مثالية */
+        transform-style: preserve-3d;
+        box-shadow: 0 30px 60px rgba(0,0,0,0.7);
+        transition: transform 0.5s ease; /* إضافة حركة عند التفاعل مستقبلاً */
+    }
+    
+    /* إضافة خطوط نصف الملعب والدائرة */
+    .pitch::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 50%;
+        width: 4px; height: 100%;
+        background: var(--pitch-line);
+        transform: translateX(-50%);
+    }
+    .pitch::after {
+        content: '';
+        position: absolute;
+        top: 50%; left: 50%;
+        width: 100px; height: 100px;
+        border: 4px solid var(--pitch-line);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    .pitch-info-slots {
+        position: absolute;
+        top: 0; left: 0; width: 100%; height: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 15px; /* زيادة المسافة */
+        padding: 30px; /* زيادة البادينج */
+        box-sizing: border-box;
+        z-index: 2;
+    }
+    .info-slot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transform: rotateX(-55deg) translateZ(10px); /* تعديل زاوية المواجهة ورفعها قليلاً عن السطح */
+        transition: transform 0.3s ease;
+    }
+    .info-slot:hover {
+        transform: rotateX(-55deg) translateZ(25px) scale(1.05); /* تأثير تكبير عند الوقوف بالماوس */
+    }
+    
+    .info-content {
+        width: 70px; height: 70px; /* تكبير الدوائر */
+        background: var(--slot-bg);
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* حركة أنعم وأكثر حيوية */
+        border: 3px solid var(--slot-border);
+        overflow: hidden;
+        box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        position: relative;
+    }
+    
+    /* إضافة تأثير لمعان زجاجي */
+    .info-content::after {
+        content: '';
+        position: absolute;
+        top: -50%; left: -50%;
+        width: 200%; height: 200%;
+        background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 50%, rgba(255,255,255,0.05) 100%);
+        transform: rotate(15deg);
+    }
+
+    .info-content img, .info-content span { opacity: 0; transition: opacity 0.5s ease 0.2s, transform 0.5s ease 0.2s; transform: scale(0.8); }
+    
+    /* تنسيق الكشف الناجح */
+    .info-content.reveal { 
+        background: rgba(34, 197, 94, 0.15); 
+        border-color: var(--success); 
+        box-shadow: 0 0 20px rgba(34, 197, 94, 0.4), inset 0 0 10px rgba(34, 197, 94, 0.2);
+    }
+    .info-content.reveal img, .info-content.reveal span { opacity: 1; transform: scale(1); }
+    
+    .info-content img { width: 70%; height: 70%; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+    .info-content span { font-size: 2.2rem; font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); font-family: 'Cairo', sans-serif; }
+    
+    .info-label { font-size: 0.75rem; font-weight: 700; margin-top: 8px; color: rgba(255,255,255,0.9); text-transform: uppercase; letter-spacing: 1px; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+
+    /* جدول المقارنة */
+    .guess-row { display: grid; grid-template-columns: 2fr repeat(5, 1fr); gap: 4px; margin-top: 8px; animation: slideIn 0.4s ease; border-radius: 8px; overflow: hidden; }
+    .box { padding: 10px 2px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; color: white; min-height: 45px; transition: background-color 0.3s ease; }
+    .box.correct { background-color: var(--success); box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
+    .box.partial { background-color: var(--warning); color: #000; box-shadow: inset 0 0 10px rgba(0,0,0,0.1); }
+    .box.wrong { background-color: var(--gray); opacity: 0.8; }
+    .box.name-tag { background: #334155; justify-content: flex-start; padding-right: 10px; font-size: 0.85rem; font-weight: 400; color: #e2e8f0; }
+
+    /* منطقة الإدخال والاقتراحات */
+    .input-area { position: relative; margin-top: 25px; }
+    input { width: 100%; padding: 16px; border-radius: 14px; border: 2px solid var(--gray); background: #0f172a; color: white; font-size: 1.05rem; outline: none; box-sizing: border-box; transition: border-color 0.3s ease, box-shadow: 0.3s ease; }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 15px rgba(0, 210, 255, 0.2); }
+    
+    .suggestions { position: absolute; bottom: 110%; left: 0; right: 0; background: var(--card); border: 1px solid var(--gray); border-radius: 12px; max-height: 220px; overflow-y: auto; z-index: 100; display: none; box-shadow: 0 -10px 20px rgba(0,0,0,0.3); }
+    .suggestion-item { padding: 14px; cursor: pointer; border-bottom: 1px solid #334155; text-align: right; font-size: 0.95rem; }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover { background: var(--secondary); color: white; }
+
+    /* الأزرار العامة */
+    .btn { width: 100%; padding: 16px; border-radius: 14px; border: none; font-size: 1.15rem; font-weight: 700; cursor: pointer; margin-top: 12px; transition: all 0.3s ease; transform: translateY(0); }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+    .btn:active { transform: translateY(1px); }
+    
+    .btn-guess { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+    .btn-share { background: #25d366; color: white; display: none; }
+    
+    .hint-text { font-size: 0.95rem; color: var(--text); opacity: 0.8; margin: 10px 0; font-weight: bold; }
+    #timer { font-size: 1.8rem !important; font-weight: 900 !important; font-family: monospace; letter-spacing: 2px; }
+
+    /* حركات وتأثيرات */
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-15px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes shake { 0% { transform: translate(1px, 1px); } 10% { transform: translate(-1px, -2px); } 20% { transform: translate(-3px, 0px); } 30% { transform: translate(3px, 2px); } 40% { transform: translate(1px, -1px); } 50% { transform: translate(-1px, 2px); } 60% { transform: translate(-3px, 1px); } 70% { transform: translate(3px, 1px); } 80% { transform: translate(-1px, -1px); } 90% { transform: translate(1px, 2px); } 100% { transform: translate(1px, -2px); } }
+    .timer-warning { color: var(--fail) !important; animation: shake 0.5s infinite; text-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
+
+    /* تحسين العرض على الموبايل (نظام البطاقات) */
+    @media (max-width: 600px) {
+        .header h1 { font-size: 1.8rem; }
+        .stats-bar { font-size: 0.7rem; gap: 8px; }
+        .mode-btn { font-size: 0.75rem; padding: 8px; }
+        .pitch-perspective { height: 200px; margin-bottom: 20px; }
+        .pitch { transform: rotateX(50deg); width: 105%; }
+        .pitch-info-slots { padding: 15px; gap: 10px; }
+        .info-slot { transform: rotateX(-50deg); }
+        .info-content { width: 55px; height: 55px; border-width: 2px; }
+        .info-content span { font-size: 1.6rem; }
+        .info-label { font-size: 0.6rem; margin-top: 4px; letter-spacing: 0.5px; }
+
+        #comparison-header { display: none !important; }
+        .guess-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--gray);
+            border-radius: 12px;
+            margin-bottom: 12px;
+            animation: slideIn 0.3s ease;
+        }
+        .box.name-tag { grid-column: 1 / -1; background: none; justify-content: center; font-size: 1.05rem; font-weight: 700; border-bottom: 1px solid #334155; margin-bottom: 5px; padding: 0 0 10px 0; min-height: auto; }
+        .box { min-height: 40px; font-size: 0.8rem; border-radius: 4px; padding: 6px 2px; }
+        
+        input { padding: 14px; font-size: 0.95rem; }
+        .btn { padding: 14px; font-size: 1rem; }
+        #timer { font-size: 1.5rem !important; }
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>  خمن من هو اللاعب <span class="emoji">🤔</span></h1>
+        <div class="stats-bar">
+            <span>سلسلة الفوز الحالية: <b id="stat-streak">0</b></span>
+            <span>أعلى سلسلة: <b id="stat-best">0</b></span>
+            <span>ألعاب اليوم فوز: <b id="stat-wins">0</b></span>
+        </div>
+    </div>
+
+    <div class="mode-selector">
+        <button class="mode-btn active" id="m-daily" onclick="changeMode('daily')">📅 تحدي اليوم</button>
+        <button class="mode-btn" id="m-global" onclick="changeMode('global')">🌎 عالمي (عشوائي)</button>
+        <button class="mode-btn" id="m-legends" onclick="changeMode('legends')">👑 الأساطير</button>
+        <button class="mode-btn" id="m-local" onclick="changeMode('local')" style="display: flex; align-items: center; justify-content: center; gap: 5px;">
+    <img src="https://i.postimg.cc/fbH7G12r/msrrrrrrrrrr.png" width="20" height="14" alt="مصر"> 
+    الدوري المصري
+</button>
+    </div>
+
+    <div class="game-card">
+        <div id="timer" style="font-size: 1.5rem; font-weight: bold; color: var(--warning); margin-bottom: 5px;">02:00</div>
+        <div class="hint-text" id="chance-text">لديك 6 محاولات لتخمين اللاعب</div>
+
+        <div class="pitch-perspective">
+            <div class="pitch">
+                <div class="pitch-info-slots">
+                    <!-- Slot for Club -->
+                    <div class="info-slot" id="slot-club">
+                        <div class="info-content"><img id="info-club-logo" src=""></div>
+                        <div class="info-label">النادي</div>
+                    </div>
+                    <!-- Slot for Nationality -->
+                    <div class="info-slot" id="slot-nat">
+                        <div class="info-content"><img id="info-nat-flag" src=""></div>
+                        <div class="info-label">الجنسية</div>
+                    </div>
+                    <!-- Slot for Position -->
+                    <div class="info-slot" id="slot-pos">
+                        <div class="info-content"><span id="info-pos-text"></span></div>
+                        <div class="info-label">المركز</div>
+                    </div>
+                    <!-- Slot for Number -->
+                    <div class="info-slot" id="slot-num">
+                        <div class="info-content"><span id="info-num-text"></span></div>
+                        <div class="info-label">الرقم</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="comparison-header" style="display: grid; grid-template-columns: 2fr repeat(5, 1fr); gap: 4px; font-size: 0.6rem; margin-bottom: 5px; color: #94a3b8;">
+            <div>اللاعب</div><div>النادي</div><div>الدوري</div><div>الجنسية</div><div>المركز</div><div>الرقم</div>
+        </div>
+        <div id="guesses-container"></div>
+
+        <div class="input-area">
+            <div id="suggestions" class="suggestions"></div>
+            <input type="text" id="userInput" placeholder="ابحث عن اسم اللاعب..." autocomplete="off">
+        </div>
+
+        <button class="btn btn-guess" id="guessBtn" onclick="submitGuess()">تخمين ✅</button>
+        <button class="btn btn-share" id="shareBtn" onclick="shareResult()">مشاركة النتيجة 🔗</button>
+        <button class="btn" id="surrenderBtn" style="background: var(--fail); margin-top: 8px;" onclick="surrender()">🏳️ استسلام</button>
+        <button class="btn" id="nextBtn" style="display:none; background: var(--success);" onclick="location.reload()">لعب مرة أخرى 🔄</button>
+        
+        <div id="final-msg" style="margin-top: 15px; font-weight: bold;"></div>
+        
+        <audio id="tick-sound" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+    </div>
+</div>
+
+<script>
+/**
+ * 0. شعارات الأندية (Club Logos)
+ */
+const clubLogos = {
+    "ليفربول": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/364.png",
+    "إنتر ميامي": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/20244.png",
+    "ريال مدريد": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/86.png",
+    "مانشستر سيتي": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/382.png",
+    "برشلونة": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/83.png",
+    "بايرن ميونخ": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/132.png",
+    "ليفركوزن": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/131.png",
+    "سبورتينغ لشبونة": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/242.png",
+    "فرانكفورت": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/125.png",
+    "أرسنال": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/359.png",
+    "أتلتيكو مدريد": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/1068.png",
+    "أتلتيك بلباو": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/93.png",
+    "تشيلسي": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/363.png",
+    "مانشستر يونايتد": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/360.png",
+    "توتنهام": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/367.png",
+    "نيوكاسل": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/361.png",
+    "أستون فيلا": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/362.png",
+    "وست هام": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/371.png",
+    "ميلان": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/103.png",
+    "غلطة سراي": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/433.png",
+    "باريس سان جيرمان": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/160.png",
+    "النصر": "https://i.postimg.cc/ydN8gbTX/bf511a3a1d638f84c162c4e76dc42345.jpg",
+    "الهلال": "https://i.postimg.cc/PfRPZT95/OIP-(4).webp",
+    "الاتحاد": "https://i.postimg.cc/sf6ZcpQV/OIP-(3).webp",
+    "الأهلي السعودي": "https://i.postimg.cc/hPBN27H3/OIP-(1).webp",
+    "الأهلي": "https://i.postimg.cc/yY0sdKHB/OIP.webp",
+    "الزمالك": "https://i.postimg.cc/bJR18Ww2/7f466fcf71db82ed0950eb618f0eca9d.jpg",
+    "بيراميدز": "https://i.postimg.cc/26NxCnFD/R.jpg",
+    "المصري": "https://i.postimg.cc/RhRdsqHb/19-2024-638641912025158635-515.jpg",
+    "سموحة": "https://i.postimg.cc/h495Qtfw/OIP-(2).webp",
+    "نابولي": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/114.png",
+    "سانتوس": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/2765.png",
+    "إنتر ميلان": "https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/110.png"
+};
+
+/**
+ * أعلام الدول (Nation Flags)
+ */
+const nationFlags = {
+    "مصر": "eg", "الأرجنتين": "ar", "البرتغال": "pt", "فرنسا": "fr",
+    "البرازيل": "br", "النرويج": "no", "إنجلترا": "gb-eng", "بلجيكا": "be",
+    "إسبانيا": "es", "ألمانيا": "de", "السويد": "se", "بولندا": "pl",
+    "أوروغواي": "uy", "كولومبيا": "co", "المجر": "hu", "كوريا الجنوبية": "kr",
+    "غانا": "gh", "جورجيا": "ge", "نيجيريا": "ng", "المغرب": "ma",
+    "الجزائر": "dz", "السنغال": "sn", "فلسطين": "ps", "جنوب إفريقيا": "za",
+    "تونس": "tn", "الكونغو": "cd", "بوركينا فاسو": "bf", "إيطاليا": "it",
+    "كرواتيا": "hr", "هولندا": "nl"
+};
+
+/**
+ * 1. قاعدة البيانات (Data)
+ * تم دمج الأندية والدوريات بدقة للمقارنة الذكية
+ */
+const playersDB = [
+    // --- 🌍 نجوم عالميين (تم تحديث البيانات 2026) ---
+    { name: "محمد صلاح", keys: ["صلاح", "salah", "mohamed"], club: "ليفربول", league: "PL", nat: "مصر", pos: "RW", age: 33, num: 11 },
+    { name: "ليونيل ميسي", keys: ["ميسي", "messi"], club: "إنتر ميامي", league: "MLS", nat: "الأرجنتين", pos: "RW", age: 38, num: 10 },
+    { name: "كريستيانو رونالدو", keys: ["رونالدو", "ronaldo", "cr7"], club: "النصر", league: "SPL", nat: "البرتغال", pos: "FW", age: 41, num: 7 },
+    { name: "كيليان مبابي", keys: ["مبابي", "mbappe"], club: "ريال مدريد", league: "LaLiga", nat: "فرنسا", pos: "FW", age: 27, num: 9 },
+    { name: "فينيسيوس جونيور", keys: ["فيني", "vinicius"], club: "ريال مدريد", league: "LaLiga", nat: "البرازيل", pos: "FW", age: 25, num: 7 },
+    { name: "إيرلينج هالاند", keys: ["هالاند", "haaland"], club: "مانشستر سيتي", league: "PL", nat: "النرويج", pos: "FW", age: 25, num: 9 },
+    { name: "جود بيلينجهام", keys: ["بيلينجهام", "jude"], club: "ريال مدريد", league: "LaLiga", nat: "إنجلترا", pos: "MF", age: 22, num: 5 },
+    { name: "كيفين دي بروين", keys: ["دي بروين", "kdb"], club: "مانشستر سيتي", league: "PL", nat: "بلجيكا", pos: "MF", age: 34, num: 17 },
+    { name: "لامين يامال", keys: ["يامال", "yamal", "lamine"], club: "برشلونة", league: "LaLiga", nat: "إسبانيا", pos: "RW", age: 18, num: 19 },
+    { name: "رودري", keys: ["رودري", "rodri"], club: "مانشستر سيتي", league: "PL", nat: "إسبانيا", pos: "MF", age: 29, num: 16 },
+    { name: "كول بالمر", keys: ["بالمر", "palmer"], club: "تشيلسي", league: "PL", nat: "إنجلترا", pos: "MF", age: 23, num: 20 },
+    { name: "فلوريان فيرتز", keys: ["فيرتز", "wirtz"], club: "ليفركوزن", league: "Bundesliga", nat: "ألمانيا", pos: "MF", age: 22, num: 10 },
+    { name: "جمال موسيالا", keys: ["موسيالا", "musiala"], club: "بايرن ميونخ", league: "Bundesliga", nat: "ألمانيا", pos: "MF", age: 23, num: 42 },
+    { name: "فيكتور جيوكيريس", keys: ["جيوكيريس", "gyokeres"], club: "سبورتينغ لشبونة", league: "LigaNOS", nat: "السويد", pos: "FW", age: 27, num: 9 },
+    { name: "هاري كين", keys: ["كين", "kane"], club: "بايرن ميونخ", league: "Bundesliga", nat: "إنجلترا", pos: "FW", age: 32, num: 9 },
+    { name: "روبرت ليفاندوفسكي", keys: ["ليفاندوفسكي", "lewa"], club: "برشلونة", league: "LaLiga", nat: "بولندا", pos: "FW", age: 37, num: 9 },
+    { name: "عمر مرموش", keys: ["مرموش", "marmoush"], club: "فرانكفورت", league: "Bundesliga", nat: "مصر", pos: "FW", age: 27, num: 7 },
+    { name: "بوكايو ساكا", keys: ["ساكا", "saka"], club: "أرسنال", league: "PL", nat: "إنجلترا", pos: "RW", age: 24, num: 7 },
+    { name: "ويليام صليبا", keys: ["صليبا", "saliba"], club: "أرسنال", league: "PL", nat: "فرنسا", pos: "DF", age: 24, num: 2 },
+    { name: "ديكلان رايس", keys: ["رايس", "rice"], club: "أرسنال", league: "PL", nat: "إنجلترا", pos: "MF", age: 27, num: 41 },
+    { name: "فيل فودين", keys: ["فودين", "foden"], club: "مانشستر سيتي", league: "PL", nat: "إنجلترا", pos: "MF", age: 25, num: 47 },
+    { name: "جوليان ألفاريز", keys: ["ألفاريز", "alvarez"], club: "أتلتيكو مدريد", league: "LaLiga", nat: "الأرجنتين", pos: "FW", age: 26, num: 19 },
+    { name: "أنطوان جريزمان", keys: ["جريزمان", "griezmann"], club: "أتلتيكو مدريد", league: "LaLiga", nat: "فرنسا", pos: "FW", age: 34, num: 7 },
+    { name: "نيكو ويليامز", keys: ["نيكو", "williams"], club: "أتلتيك بلباو", league: "LaLiga", nat: "إسبانيا", pos: "LW", age: 23, num: 10 },
+    { name: "داني أولمو", keys: ["أولمو", "olmo"], club: "برشلونة", league: "LaLiga", nat: "إسبانيا", pos: "MF", age: 27, num: 20 },
+    { name: "رافينيا", keys: ["رافينيا", "raphinha"], club: "برشلونة", league: "LaLiga", nat: "البرازيل", pos: "RW", age: 29, num: 11 },
+    { name: "بيدري", keys: ["بيدري", "pedri"], club: "برشلونة", league: "LaLiga", nat: "إسبانيا", pos: "MF", age: 23, num: 8 },
+    { name: "فيديريكو فالفيردي", keys: ["فالفيردي", "valverde"], club: "ريال مدريد", league: "LaLiga", nat: "أوروغواي", pos: "MF", age: 27, num: 8 },
+    { name: "رودريجو", keys: ["رودريجو", "rodrygo"], club: "ريال مدريد", league: "LaLiga", nat: "البرازيل", pos: "FW", age: 25, num: 11 },
+    { name: "أنطونيو روديجر", keys: ["روديجر", "rudiger"], club: "ريال مدريد", league: "LaLiga", nat: "ألمانيا", pos: "DF", age: 33, num: 22 },
+    { name: "تيبو كورتوا", keys: ["كورتوا", "courtois"], club: "ريال مدريد", league: "LaLiga", nat: "بلجيكا", pos: "GK", age: 33, num: 1 },
+    { name: "أليسون بيكر", keys: ["أليسون", "alisson"], club: "ليفربول", league: "PL", nat: "البرازيل", pos: "GK", age: 33, num: 1 },
+    { name: "لويس دياز", keys: ["دياز", "diaz"], club: "ليفربول", league: "PL", nat: "كولومبيا", pos: "LW", age: 29, num: 7 },
+    { name: "أليكسيس ماك أليستر", keys: ["ماك", "mac allister"], club: "ليفربول", league: "PL", nat: "الأرجنتين", pos: "MF", age: 27, num: 10 },
+    { name: "دومينيك سوبوسلاي", keys: ["سوبوسلاي", "szoboszlai"], club: "ليفربول", league: "PL", nat: "المجر", pos: "MF", age: 25, num: 8 },
+    { name: "برونو فرنانديز", keys: ["برونو", "bruno"], club: "مانشستر يونايتد", league: "PL", nat: "البرتغال", pos: "MF", age: 31, num: 8 },
+    { name: "ماركوس راشفورد", keys: ["راشفورد", "rashford"], club: "مانشستر يونايتد", league: "PL", nat: "إنجلترا", pos: "LW", age: 28, num: 10 },
+    { name: "أليخاندرو جارناتشو", keys: ["جارناتشو", "garnacho"], club: "مانشستر يونايتد", league: "PL", nat: "الأرجنتين", pos: "LW", age: 21, num: 17 },
+    { name: "سون هيونج مين", keys: ["سون", "son"], club: "توتنهام", league: "PL", nat: "كوريا الجنوبية", pos: "FW", age: 33, num: 7 },
+    { name: "ألكسندر إيزاك", keys: ["إيزاك", "isak"], club: "نيوكاسل", league: "PL", nat: "السويد", pos: "FW", age: 26, num: 14 },
+    { name: "أولي واتكينز", keys: ["واتكينز", "watkins"], club: "أستون فيلا", league: "PL", nat: "إنجلترا", pos: "FW", age: 30, num: 11 },
+    { name: "محمد قدوس", keys: ["قدوس", "kudus"], club: "وست هام", league: "PL", nat: "غانا", pos: "MF", age: 25, num: 14 },
+    { name: "إيميليانو مارتينيز", keys: ["مارتينيز", "emi"], club: "أستون فيلا", league: "PL", nat: "الأرجنتين", pos: "GK", age: 33, num: 23 },
+    { name: "لاوتارو مارتينيز", keys: ["لاوتارو", "lautaro"], club: "إنتر ميلان", league: "SerieA", nat: "الأرجنتين", pos: "FW", age: 28, num: 10 },
+    { name: "رافائيل لياو", keys: ["لياو", "leao"], club: "ميلان", league: "SerieA", nat: "البرتغال", pos: "LW", age: 26, num: 10 },
+    { name: "خفيتشا كفاراتسخيليا", keys: ["كفارا", "kvara"], club: "نابولي", league: "SerieA", nat: "جورجيا", pos: "LW", age: 25, num: 77 },
+    { name: "فيكتور أوسيمين", keys: ["أوسيمين", "osimhen"], club: "غلطة سراي", league: "SuperLig", nat: "نيجيريا", pos: "FW", age: 27, num: 45 },
+    { name: "أشرف حكيمي", keys: ["حكيمي", "hakimi"], club: "باريس سان جيرمان", league: "Ligue1", nat: "المغرب", pos: "DF", age: 27, num: 2 },
+    { name: "عثمان ديمبيلي", keys: ["ديمبيلي", "dembele"], club: "باريس سان جيرمان", league: "Ligue1", nat: "فرنسا", pos: "RW", age: 28, num: 10 },
+    { name: "نيمار جونيور", keys: ["نيمار", "neymar"], club: "الهلال", league: "SPL", nat: "البرازيل", pos: "FW", age: 34, num: 10 },
+    { name: "كريم بنزيما", keys: ["بنزيما", "benzema"], club: "الاتحاد", league: "SPL", nat: "فرنسا", pos: "FW", age: 38, num: 9 },
+    { name: "رياض محرز", keys: ["محرز", "mahrez"], club: "الأهلي السعودي", league: "SPL", nat: "الجزائر", pos: "RW", age: 35, num: 7 },
+    { name: "ساديو ماني", keys: ["ماني", "mane"], club: "النصر", league: "SPL", nat: "السنغال", pos: "LW", age: 33, num: 10 },
+    { name: "جواو كانسيلو", keys: ["كانسيلو", "cancelo"], club: "الهلال", league: "SPL", nat: "البرتغال", pos: "DF", age: 31, num: 27 },
+    { name: "إيفان توني", keys: ["توني", "toney"], club: "الأهلي السعودي", league: "SPL", nat: "إنجلترا", pos: "FW", age: 29, num: 99 },
+
+    // --- 🇪🇬 الدوري المصري (الأهلي، الزمالك، بيراميدز، والمزيد) ---
+    { name: "محمد الشناوي", keys: ["الشناوي", "shenawy"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "GK", age: 37, num: 1 },
+    { name: "وسام أبو علي", keys: ["وسام", "wessam"], club: "الأهلي", league: "EPL", nat: "فلسطين", pos: "FW", age: 27, num: 9 },
+    { name: "إمام عاشور", keys: ["إمام", "عاشور", "emam"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "MF", age: 28, num: 22 },
+    { name: "مروان عطية", keys: ["مروان", "marwan"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "MF", age: 27, num: 13 },
+    { name: "حسين الشحات", keys: ["الشحات", "elshahat"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "LW", age: 33, num: 14 },
+    { name: "يحيى عطية الله", keys: ["يحيى", "attiyat"], club: "الأهلي", league: "EPL", nat: "المغرب", pos: "DF", age: 31, num: 18 },
+    { name: "أكرم توفيق", keys: ["أكرم", "akram"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "MF", age: 28, num: 8 },
+    { name: "رامي ربيعة", keys: ["رامي", "rabia"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "DF", age: 32, num: 5 },
+    { name: "ياسر إبراهيم", keys: ["ياسر", "yasser"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "DF", age: 33, num: 6 },
+    { name: "محمد هاني", keys: ["هاني", "hany"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "DF", age: 30, num: 30 },
+    { name: "بيرسي تاو", keys: ["تاو", "tau"], club: "الأهلي", league: "EPL", nat: "جنوب إفريقيا", pos: "RW", age: 31, num: 10 },
+    { name: "محمود كهربا", keys: ["كهربا", "kahraba"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "FW", age: 31, num: 7 },
+    { name: "مصطفى شوبير", keys: ["شوبير", "shobeir"], club: "الأهلي", league: "EPL", nat: "مصر", pos: "GK", age: 25, num: 31 },
+    { name: "رضا سليم", keys: ["رضا", "slim"], club: "الأهلي", league: "EPL", nat: "المغرب", pos: "LW", age: 26, num: 12 },
+    { name: "أحمد سيد زيزو", keys: ["زيزو", "zizo"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "FW", age: 30, num: 25 },
+    { name: "محمود شيكابالا", keys: ["شيكا", "شيكابالا"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "MF", age: 40, num: 10 },
+    { name: "عبد الله السعيد", keys: ["عبدالله", "said"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "MF", age: 40, num: 19 },
+    { name: "ناصر ماهر", keys: ["ناصر", "nasser"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "MF", age: 29, num: 22 },
+    { name: "أحمد فتوح", keys: ["فتوح", "fatouh"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "DF", age: 27, num: 13 },
+    { name: "حمزة المثلوثي", keys: ["المثلوثي", "mathlouthi"], club: "الزمالك", league: "EPL", nat: "تونس", pos: "DF", age: 33, num: 24 },
+    { name: "سيف الدين الجزيري", keys: ["الجزيري", "jaziri"], club: "الزمالك", league: "EPL", nat: "تونس", pos: "FW", age: 33, num: 30 },
+    { name: "عمر جابر", keys: ["عمر", "gaber"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "DF", age: 34, num: 4 },
+    { name: "نبيل عماد دونجا", keys: ["دونجا", "dunga"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "MF", age: 29, num: 8 },
+    { name: "مصطفى شلبي", keys: ["شلبي", "shalaby"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "LW", age: 31, num: 11 },
+    { name: "محمد عواد", keys: ["عواد", "awwad"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "GK", age: 33, num: 1 },
+    { name: "حسام عبد المجيد", keys: ["حسام", "hossam"], club: "الزمالك", league: "EPL", nat: "مصر", pos: "DF", age: 24, num: 5 },
+    { name: "كونراد ميشالاك", keys: ["ميشالاك", "michalak"], club: "الزمالك", league: "EPL", nat: "بولندا", pos: "LW", age: 28, num: 21 },
+    { name: "رمضان صبحي", keys: ["رمضان", "ramadan"], club: "بيراميدز", league: "EPL", nat: "مصر", pos: "LW", age: 29, num: 10 },
+    { name: "إبراهيم عادل", keys: ["إبراهيم", "ibrahim"], club: "بيراميدز", league: "EPL", nat: "مصر", pos: "LW", age: 24, num: 30 },
+    { name: "مصطفى فتحي", keys: ["مصطفى", "fathi"], club: "بيراميدز", league: "EPL", nat: "مصر", pos: "RW", age: 31, num: 11 },
+    { name: "فيستون ماييلي", keys: ["ماييلي", "mayele"], club: "بيراميدز", league: "EPL", nat: "الكونغو", pos: "FW", age: 31, num: 9 },
+    { name: "وليد الكرتي", keys: ["الكرتي", "el karti"], club: "بيراميدز", league: "EPL", nat: "المغرب", pos: "MF", age: 31, num: 15 },
+    { name: "محمد الشيبي", keys: ["الشيبي", "chibi"], club: "بيراميدز", league: "EPL", nat: "المغرب", pos: "DF", age: 33, num: 15 },
+    { name: "بلاتي توريه", keys: ["توريه", "toure"], club: "بيراميدز", league: "EPL", nat: "بوركينا فاسو", pos: "MF", age: 31, num: 4 },
+    { name: "صلاح محسن", keys: ["صلاح", "mohsen"], club: "المصري", league: "EPL", nat: "مصر", pos: "FW", age: 27, num: 9 },
+    { name: "باهر المحمدي", keys: ["باهر", "baher"], club: "المصري", league: "EPL", nat: "مصر", pos: "DF", age: 29, num: 4 },
+    { name: "حسام حسن", keys: ["حسام", "hassan"], club: "سموحة", league: "EPL", nat: "مصر", pos: "FW", age: 32, num: 9 },
+
+    // --- 👑 الأساطير (Legends) ---
+    { name: "زين الدين زيدان", keys: ["زيدان", "zidane", "zizou"], club: "ريال مدريد", league: "Legend", nat: "فرنسا", pos: "MF", age: 53, num: 5 },
+    { name: "دييجو مارادونا", keys: ["مارادونا", "maradona"], club: "نابولي", league: "Legend", nat: "الأرجنتين", pos: "MF", age: 65, num: 10 },
+    { name: "بيليه", keys: ["بيليه", "pele"], club: "سانتوس", league: "Legend", nat: "البرازيل", pos: "FW", age: 85, num: 10 },
+    { name: "رونالدينيو", keys: ["رونالدينيو", "ronaldinho"], club: "برشلونة", league: "Legend", nat: "البرازيل", pos: "MF", age: 46, num: 10 },
+    { name: "رونالدو الظاهرة", keys: ["رونالدو", "r9", "nazario"], club: "إنتر ميلان", league: "Legend", nat: "البرازيل", pos: "FW", age: 49, num: 9 },
+    { name: "باولو مالديني", keys: ["مالديني", "maldini"], club: "ميلان", league: "Legend", nat: "إيطاليا", pos: "DF", age: 57, num: 3 }
+];
+
+/**
+ * 2. محرك اللعبة (Logic)
+ */
+let targetPlayer = null;
+let mode = 'daily';
+let attempts = 0;
+const maxAttempts = 6;
+let isGameOver = false;
+let guessHistory = [];
+let timerInterval;
+
+// تنظيف النص
+const normalize = (s) => s ? s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim().toLowerCase() : '';
+
+function initStats() {
+    const stats = JSON.parse(localStorage.getItem('footyStats')) || { streak: 0, best: 0, wins: 0 };
+    document.getElementById('stat-streak').innerText = stats.streak;
+    document.getElementById('stat-best').innerText = stats.best;
+    document.getElementById('stat-wins').innerText = stats.wins;
+}
+
+function saveStats(win) {
+    let stats = JSON.parse(localStorage.getItem('footyStats')) || { streak: 0, best: 0, wins: 0 };
+    if (win) {
+        stats.streak++;
+        stats.wins++;
+        if (stats.streak > stats.best) stats.best = stats.streak;
+    } else {
+        stats.streak = 0;
+    }
+    localStorage.setItem('footyStats', JSON.stringify(stats));
+    initStats();
+}
+
+function changeMode(m) {
+    mode = m;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('m-' + m).classList.add('active');
+    startGame();
+}
+
+function startGame() {
+    attempts = 0;
+    isGameOver = false;
+    guessHistory = [];
+    document.getElementById('guesses-container').innerHTML = '';
+    document.getElementById('final-msg').innerText = '';
+    document.getElementById('guessBtn').style.display = 'block';
+    document.getElementById('nextBtn').style.display = 'none';
+    document.getElementById('surrenderBtn').style.display = 'block';
+    document.getElementById('shareBtn').style.display = 'none';
+    document.getElementById('userInput').disabled = false;
+    // Reset pitch info
+    document.querySelectorAll('.info-slot .info-content').forEach(el => {
+        el.classList.remove('reveal');
+        const img = el.querySelector('img');
+        const span = el.querySelector('span');
+        if (img) img.src = '';
+        if (span) span.innerText = '';
+    });
+    document.getElementById('chance-text').innerText = `المحاولات المتبقية: ${maxAttempts}`;
+    document.getElementById('timer').innerText = "02:00";
+    document.getElementById('timer').classList.remove('timer-warning');
+
+    if (mode === 'daily') {
+        // تحدي اليوم بناء على تاريخ اليوم
+        const today = new Date().toDateString();
+        let seed = 0;
+        for (let i = 0; i < today.length; i++) seed += today.charCodeAt(i);
+        targetPlayer = playersDB[seed % playersDB.length];
+    } else if (mode === 'global') {
+        const globals = playersDB.filter(p => p.league !== 'EPL' && p.league !== 'Legend');
+        targetPlayer = globals[Math.floor(Math.random() * globals.length)];
+    } else if (mode === 'legends') {
+        const legends = playersDB.filter(p => p.league === 'Legend');
+        targetPlayer = legends[Math.floor(Math.random() * legends.length)];
+    } else {
+        const locals = playersDB.filter(p => p.league === 'EPL');
+        targetPlayer = locals[Math.floor(Math.random() * locals.length)];
+    }
+    
+    startTimer();
+}
+
+function startTimer() {
+    clearInterval(timerInterval);
+    let timeLeft = 120; // 120 ثانية = دقيقتين
+    const timerElem = document.getElementById('timer');
+    
+    timerInterval = setInterval(() => {
+        if (isGameOver) { clearInterval(timerInterval); return; }
+        timeLeft--;
+        
+        if (timeLeft < 30) timerElem.classList.add('timer-warning');
+        if (timeLeft <= 10 && timeLeft > 0) {
+            const audio = document.getElementById('tick-sound');
+            audio.currentTime = 0;
+            audio.play().catch(() => {}); // تجاهل الأخطاء إذا لم يكن هناك تفاعل مسبق
+        }
+        
+        let m = Math.floor(timeLeft / 60);
+        let s = timeLeft % 60;
+        timerElem.innerText = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        
+        if (timeLeft <= 0) { clearInterval(timerInterval); endGame(false); }
+    }, 1000);
+}
+
+// نظام الاقتراحات
+const input = document.getElementById('userInput');
+const suggestionsBox = document.getElementById('suggestions');
+
+input.addEventListener('input', () => {
+    const val = normalize(input.value);
+    suggestionsBox.innerHTML = '';
+    if (val.length < 2) { suggestionsBox.style.display = 'none'; return; }
+
+    const matches = playersDB.filter(p => 
+        normalize(p.name).includes(val) || p.keys.some(k => normalize(k).includes(val))
+    );
+
+    matches.slice(0, 5).forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'suggestion-item';
+        div.innerText = m.name;
+        div.onclick = () => { input.value = m.name; suggestionsBox.style.display = 'none'; };
+        suggestionsBox.appendChild(div);
+    });
+    suggestionsBox.style.display = matches.length ? 'block' : 'none';
+});
+
+function submitGuess() {
+    const val = normalize(input.value);
+    const guessedPlayer = playersDB.find(p => normalize(p.name) === val);
+
+    if (!guessedPlayer) {
+        alert("يرجى اختيار لاعب من القائمة!");
+        return;
+    }
+
+    input.value = '';
+    suggestionsBox.style.display = 'none';
+    attempts++;
+
+    addGuessRow(guessedPlayer);
+    updatePitch(guessedPlayer);
+
+    if (guessedPlayer.name === targetPlayer.name) {
+        endGame(true);
+    } else if (attempts >= maxAttempts) {
+        endGame(false);
+    }
+    
+    document.getElementById('chance-text').innerText = `المحاولات المتبقية: ${maxAttempts - attempts}`;
+}
+
+function surrender() {
+    if (isGameOver) return;
+    if (!confirm("هل أنت متأكد من الاستسلام؟ 🏳️")) return;
+    endGame(false);
+}
+
+function updatePitch(guessedPlayer) {
+    if (guessedPlayer.club === targetPlayer.club) {
+        const content = document.getElementById('slot-club').querySelector('.info-content');
+        content.classList.add('reveal');
+        document.getElementById('info-club-logo').src = clubLogos[targetPlayer.club];
+    }
+    if (guessedPlayer.nat === targetPlayer.nat) {
+        const content = document.getElementById('slot-nat').querySelector('.info-content');
+        content.classList.add('reveal');
+        document.getElementById('info-nat-flag').src = `https://flagcdn.com/w80/${nationFlags[targetPlayer.nat]}.png`;
+    }
+    if (guessedPlayer.pos === targetPlayer.pos) {
+        const content = document.getElementById('slot-pos').querySelector('.info-content');
+        content.classList.add('reveal');
+        document.getElementById('info-pos-text').innerText = targetPlayer.pos;
+    }
+    if (guessedPlayer.num === targetPlayer.num) {
+        const content = document.getElementById('slot-num').querySelector('.info-content');
+        content.classList.add('reveal');
+        document.getElementById('info-num-text').innerText = targetPlayer.num;
+    }
+}
+
+function addGuessRow(p) {
+    const container = document.getElementById('guesses-container');
+    const row = document.createElement('div');
+    row.className = 'guess-row';
+
+    const check = (attr, val) => {
+        if (targetPlayer[attr] === val) return 'correct';
+        // منطق تقريبي للعمر والرقم
+        if (attr === 'age' || attr === 'num') {
+            if (Math.abs(targetPlayer[attr] - val) <= 3) return 'partial';
+        }
+        return 'wrong';
+    };
+
+    // تسجيل الرموز للمشاركة لاحقاً
+    let rowEmojis = "";
+    const fields = [
+        { key: 'name', val: p.name, class: 'name-tag' },
+        { key: 'club', val: p.club, class: check('club', p.club) },
+        { key: 'league', val: p.league, class: check('league', p.league) },
+        { key: 'nat', val: p.nat, class: check('nat', p.nat) },
+        { key: 'pos', val: p.pos, class: check('pos', p.pos) },
+        { key: 'num', val: p.num, class: check('num', p.num) }
+    ];
+
+    fields.forEach((f, i) => {
+        const box = document.createElement('div');
+        box.className = `box ${f.class}`;
+        
+        // إضافة الشعار إذا كان الحقل هو النادي وموجود في القائمة
+        if (f.key === 'club' && clubLogos[f.val]) {
+            box.innerHTML = `<img src="${clubLogos[f.val]}" style="width:18px; height:18px; vertical-align:middle; margin-left:4px;"> ${f.val}`;
+        } else if (f.key === 'nat' && nationFlags[f.val]) {
+            box.innerHTML = `<img src="https://flagcdn.com/24x18/${nationFlags[f.val]}.png" style="width:18px; height:14px; vertical-align:middle; margin-left:4px;"> ${f.val}`;
+        } else {
+            box.innerText = f.val;
+        }
+        
+        row.appendChild(box);
+        
+        if(i > 0) { // تخطي الاسم في الرموز
+            if(f.class === 'correct') rowEmojis += "🟩";
+            else if(f.class === 'partial') rowEmojis += "🟨";
+            else rowEmojis += "⬛";
+        }
+    });
+
+    guessHistory.push(rowEmojis);
+    container.prepend(row);
+}
+
+function endGame(win) {
+    isGameOver = true;
+    clearInterval(timerInterval);
+    const msg = document.getElementById('final-msg');
+    
+    // Final reveal on the pitch
+    const clubSlot = document.getElementById('slot-club').querySelector('.info-content');
+    clubSlot.classList.add('reveal');
+    document.getElementById('info-club-logo').src = clubLogos[targetPlayer.club];
+    const natSlot = document.getElementById('slot-nat').querySelector('.info-content');
+    natSlot.classList.add('reveal');
+    document.getElementById('info-nat-flag').src = `https://flagcdn.com/w80/${nationFlags[targetPlayer.nat]}.png`;
+    const posSlot = document.getElementById('slot-pos').querySelector('.info-content');
+    posSlot.classList.add('reveal');
+    document.getElementById('info-pos-text').innerText = targetPlayer.pos;
+    const numSlot = document.getElementById('slot-num').querySelector('.info-content');
+    numSlot.classList.add('reveal');
+    document.getElementById('info-num-text').innerText = targetPlayer.num;
+
+    document.getElementById('guessBtn').style.display = 'none';
+    document.getElementById('surrenderBtn').style.display = 'none';
+    document.getElementById('userInput').disabled = true;
+    
+    if (win) {
+        msg.innerHTML = `<span style="color:var(--success)">🔥 أسطورة! عرفته في المحاولة رقم ${attempts}</span>`;
+        saveStats(true);
+        triggerConfetti();
+    } else {
+        msg.innerHTML = `<span style="color:var(--fail)">💀 حظاً أوفر! اللاعب هو: ${targetPlayer.name}</span>`;
+        saveStats(false);
+    }
+
+    document.getElementById('shareBtn').style.display = 'block';
+    if(mode !== 'daily') document.getElementById('nextBtn').style.display = 'block';
+}
+
+function triggerConfetti() {
+    var duration = 3000;
+    var end = Date.now() + duration;
+
+    (function frame() {
+        confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 } });
+        confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 } });
+
+        if (Date.now() < end) requestAnimationFrame(frame);
+    }());
+}
+
+function shareResult() {
+    const emojiGrid = guessHistory.join('\n');
+    const text = `كورة جويس 🏆 (${mode === 'daily' ? 'تحدي اليوم' : 'تحدي عشوائي'})\n${emojiGrid}\nالمحاولات: ${attempts}/${maxAttempts}\nجرب حظك هنا: [رابط موقعك]`;
+    
+    navigator.clipboard.writeText(text).then(() => {
+        alert("تم نسخ النتيجة! انشرها الآن في واتساب أو تويتر.");
+    });
+}
+
+// تشغيل عند التحميل
+initStats();
+startGame();
+</script>
+
+</body>
+</html>
